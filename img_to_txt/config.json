@@ -1,0 +1,51 @@
+{
+  "dataset": {
+    "path": "./dataset",
+    "train_split": 0.8,
+    "val_split": 0.2,
+    "image_size": 224,
+    "batch_size": 16,
+    "num_workers": 4
+  },
+  "model": {
+    "classifier_name": "google/vit-base-patch16-224",
+    "captioner_name": "Salesforce/blip-image-captioning-large",
+    "num_classes": 4,
+    "class_labels": ["electricity", "water_supply", "healthcare", "education"],
+    "dropout": 0.1
+  },
+  "training": {
+    "epochs": 15,
+    "learning_rate": 2e-5,
+    "weight_decay": 0.01,
+    "warmup_steps": 100,
+    "save_steps": 500,
+    "eval_steps": 100,
+    "gradient_accumulation_steps": 1,
+    "mixed_precision": "fp16"
+  },
+  "augmentation": {
+    "horizontal_flip_prob": 0.5,
+    "rotation_degrees": 15,
+    "brightness_factor": 0.2,
+    "random_crop": true,
+    "color_jitter": {
+      "brightness": 0.2,
+      "contrast": 0.2,
+      "saturation": 0.2,
+      "hue": 0.1
+    }
+  },
+  "output": {
+    "classifier_save_dir": "./janmitra_classifier",
+    "captioner_save_dir": "./janmitra_captioner",
+    "logs_dir": "./logs",
+    "results_dir": "./results"
+  },
+  "inference": {
+    "confidence_threshold": 0.5,
+    "caption_max_length": 50,
+    "caption_num_beams": 5,
+    "device": "cuda"
+  }
+}

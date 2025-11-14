@@ -1,0 +1,12 @@
+[
+  {
+    "image_path": "electricpole.jpg",
+    "description": "there is a telephone pole that is bent over in the dirt",
+    "model": "Salesforce/blip-image-captioning-large",
+    "parameters": {
+      "max_length": 50,
+      "num_beams": 5,
+      "prompt": null
+    }
+  }
+]
