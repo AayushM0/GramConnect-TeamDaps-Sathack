@@ -2,11 +2,12 @@ import Official from "../models/official.model.js";
 import Complaint from "../models/complaint.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { getJwtSecret } from "../middleware/auth.js";
 
 export const getDashboard = async (req, res) => {
   try {
-    const { department, designation } = req.query;
-    const officialId = req.query.officialId; // Get from JWT in production
+    // Derive role, designation, department, and location strictly from verified token
+    const { designation, department, location } = req.user;
     
     // Map department to complaint categories
     const departmentToCategoryMap = {
@@ -20,47 +21,42 @@ export const getDashboard = async (req, res) => {
     
     let filter = {};
     
-    // Owner sees everything - no filters applied
+    // Owner sees everything - with optional department filtering from query
     if (designation === "Owner") {
-      // Owner has no location or department restrictions
-      const complaints = await Complaint.find({});
+      if (req.query.department && departmentToCategoryMap[req.query.department]) {
+        filter.category = departmentToCategoryMap[req.query.department];
+      }
+      const complaints = await Complaint.find(filter);
       return res.json({ 
         total: complaints.length, 
         complaints,
-        department: 'all',
+        department: req.query.department || 'all',
         designation: 'Owner',
-        filteredBy: null,
+        filteredBy: req.query.department ? departmentToCategoryMap[req.query.department] : null,
         level: 'all',
-        note: 'Owner can see all complaints'
+        note: 'Owner has universal access'
       });
     }
     
-    // Filter by department/category for non-Owner officials
+    // For non-Owner officials: strictly enforce their assigned department, designation, and location
     if (department && departmentToCategoryMap[department]) {
       filter.category = departmentToCategoryMap[department];
     }
     
-    // Filter by hierarchical level (Block, District, State)
     if (designation && ["Block", "District", "State"].includes(designation)) {
       filter.currentLevel = designation;
     }
     
-    // Location-based filtering for non-Owner officials
-    // In production, get location from official's record via officialId
-    if (officialId) {
-      const official = await Official.findById(officialId);
-      if (official && official.location) {
-        // Filter based on designation and location
-        if (designation === "Block" && official.location.block) {
-          filter["location.block"] = official.location.block;
-          filter["location.district"] = official.location.district;
-          filter["location.state"] = official.location.state;
-        } else if (designation === "District" && official.location.district) {
-          filter["location.district"] = official.location.district;
-          filter["location.state"] = official.location.state;
-        } else if (designation === "State" && official.location.state) {
-          filter["location.state"] = official.location.state;
-        }
+    if (location) {
+      if (designation === "Block" && location.block) {
+        filter["location.block"] = location.block;
+        filter["location.district"] = location.district;
+        filter["location.state"] = location.state;
+      } else if (designation === "District" && location.district) {
+        filter["location.district"] = location.district;
+        filter["location.state"] = location.state;
+      } else if (designation === "State" && location.state) {
+        filter["location.state"] = location.state;
       }
     }
     
@@ -85,6 +81,10 @@ export const registerOfficial = async (req, res) => {
     const existingOfficial = await Official.findOne({ email });
     if (existingOfficial) return res.status(400).json({ message: "E-mail already in use." });
 
+    if (!password || password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters long." });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const official = await Official.create({
       name,
@@ -95,7 +95,11 @@ export const registerOfficial = async (req, res) => {
       phone,
       location
     });
-    res.status(201).json({ message: "Official registered", official });
+
+    const sanitizedOfficial = official.toObject();
+    delete sanitizedOfficial.password;
+
+    res.status(201).json({ message: "Official registered", official: sanitizedOfficial });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -110,7 +114,7 @@ export const loginOfficial = async (req, res) => {
     const isMatch = await bcrypt.compare(password, official.password);
     if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
 
-    // Generate JWT token with department, designation, and location information
+    // Generate JWT token with verified claims
     const token = jwt.sign(
       { 
         id: official._id, 
@@ -120,11 +124,14 @@ export const loginOfficial = async (req, res) => {
         designation: official.designation,
         location: official.location
       },
-      process.env.JWT_SECRET || "your-secret-key",
+      getJwtSecret(),
       { expiresIn: "7d" }
     );
 
-    res.json({ message: "Login successful", token, official });
+    const sanitizedOfficial = official.toObject();
+    delete sanitizedOfficial.password;
+
+    res.json({ message: "Login successful", token, official: sanitizedOfficial });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -133,12 +140,30 @@ export const loginOfficial = async (req, res) => {
 export const updateOfficial = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
 
-    if (updates.password)
-      updates.password = await bcrypt.hash(updates.password, 10);
+    // Direct object reference check: official can only edit self unless Owner
+    if (req.user.id !== id && req.user.designation !== "Owner") {
+      return res.status(403).json({ error: "Unauthorized. You can only update your own official profile." });
+    }
 
-    const official = await Official.findByIdAndUpdate(id, updates, { new: true });
+    const allowedFields = ["name", "phone", "department", "location"];
+    // Only Owner can modify designation of officials
+    if (req.user.designation === "Owner") {
+      allowedFields.push("designation");
+    }
+
+    const updates = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+
+    if (req.body.password && typeof req.body.password === "string" && req.body.password.length >= 6) {
+      updates.password = await bcrypt.hash(req.body.password, 10);
+    }
+
+    const official = await Official.findByIdAndUpdate(id, updates, { new: true }).select("-password");
     if (!official) return res.status(404).json({ message: "Official not found" });
 
     res.json({ message: "Official updated", official });
@@ -150,6 +175,12 @@ export const updateOfficial = async (req, res) => {
 export const deleteOfficial = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Only Owner can delete official accounts
+    if (req.user.designation !== "Owner") {
+      return res.status(403).json({ error: "Unauthorized. Owner designation required to delete official accounts." });
+    }
+
     const official = await Official.findByIdAndDelete(id);
     if (!official) return res.status(404).json({ message: "Official not found" });
 

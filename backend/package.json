@@ -5,13 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "node src/index.js",
-    "index:routes": "node agent/indexer.js",
-    "demo:agent": "node agent/demo.js",
-    "demo:auto": "node agent/autoExecuteDemo.js",
-    "demo:execute": "node agent/executionDemo.js",
-    "test:voice": "node agent/voiceAgentTest.js",
-    "test:login": "node agent/loginTest.js"
+    "start": "node src/index.js",
+    "dev": "node src/index.js"
   },
   "keywords": [],
   "author": "",

@@ -1,14 +1,15 @@
 import express from "express";
-import { setSystemHash, getSystemHash } from "../../blockchain/service.js";
 import SystemMeta from "../models/systemMeta.model.js";
+import { authenticate, requireRole, requireDesignation } from "../middleware/auth.js";
 
 const router = express.Router();
 
 /**
  * POST /update-hash
- * Updates the system hash on the blockchain and in MongoDB
+ * Updates the system hash in MongoDB.
+ * Restricted to authenticated officials with Owner designation.
  */
-router.post("/update-hash", async (req, res) => {
+router.post("/update-hash", authenticate, requireRole("official"), requireDesignation("Owner"), async (req, res) => {
   try {
     const { systemHash } = req.body;
     
@@ -18,10 +19,7 @@ router.post("/update-hash", async (req, res) => {
       });
     }
     
-    // Set the hash on the blockchain
-    const txHash = await setSystemHash(systemHash);
-    
-    // Also update MongoDB SystemMeta for redundancy and historical tracking
+    // Update MongoDB SystemMeta for tracking
     let systemMeta = await SystemMeta.findById("main");
     if (!systemMeta) {
       systemMeta = await SystemMeta.create({
@@ -49,14 +47,13 @@ router.post("/update-hash", async (req, res) => {
     }
     
     res.status(200).json({
-      message: "System hash updated successfully on blockchain and in MongoDB",
-      transactionHash: txHash,
+      message: "System hash updated successfully in MongoDB",
       systemHash: systemHash
     });
   } catch (error) {
     console.error("❌ Error updating system hash:", error);
     res.status(500).json({ 
-      message: "Failed to update system hash on blockchain", 
+      message: "Failed to update system hash", 
       error: error.message 
     });
   }
@@ -64,12 +61,12 @@ router.post("/update-hash", async (req, res) => {
 
 /**
  * GET /get-hash
- * Retrieves the current system hash from the blockchain
+ * Retrieves the current system hash from MongoDB
  */
-router.get("/get-hash", async (req, res) => {
+router.get("/get-hash", authenticate, async (req, res) => {
   try {
-    // Get the hash from the blockchain
-    const systemHash = await getSystemHash();
+    const systemMeta = await SystemMeta.findById("main");
+    const systemHash = systemMeta?.globalHash || "0".repeat(64);
     
     res.status(200).json({
       message: "System hash retrieved successfully",
@@ -78,7 +75,7 @@ router.get("/get-hash", async (req, res) => {
   } catch (error) {
     console.error("❌ Error retrieving system hash:", error);
     res.status(500).json({ 
-      message: "Failed to retrieve system hash from blockchain", 
+      message: "Failed to retrieve system hash", 
       error: error.message 
     });
   }

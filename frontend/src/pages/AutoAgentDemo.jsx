@@ -1,28 +1,28 @@
 import React from 'react';
-import AutoExecuteAgent from '../agent/AutoExecuteAgent';
+import AutoAgent from '../agent/AutoAgent';
 
 const AutoAgentDemo = () => {
   return (
     <div className="min-h-screen bg-gray-100 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Auto Execute Agent Demo</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">AI Auto Agent Demo</h1>
           <p className="text-gray-600">
-            Test the AI agent's automatic execution capabilities
+            Natural language interaction for civic management
           </p>
         </div>
         
         <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
           <h2 className="text-xl font-semibold mb-4">How to Test</h2>
           <ul className="list-disc pl-5 space-y-2 text-gray-700">
-            <li>Type or speak a command like "Login with email user@example.com and password password123"</li>
+            <li>Type a command like "Login with email user@example.com and password password123"</li>
             <li>The agent will automatically understand your intent and execute the appropriate API call</li>
-            <li>For missing parameters, the agent will ask you to provide them</li>
+            <li>For missing parameters, the agent will prompt you to provide them</li>
             <li>Try different commands like signup, login, or general queries</li>
           </ul>
         </div>
         
-        <AutoExecuteAgent />
+        <AutoAgent />
         
         <div className="mt-8 bg-blue-50 rounded-lg p-6">
           <h2 className="text-xl font-semibold mb-4">Test Commands</h2>

@@ -4,7 +4,6 @@ import app from "./app.js";
 import { startPeriodicHashCheck } from "./utils/hashComparison.js";
 import cron from "node-cron";
 import { autoEscalateComplaints } from "./services/autoEscalation.js";
-import { initializeContract, isBlockchainConnected } from "../blockchain/service.js";
 
 // Load environment variables
 const result = dotenv.config({ path: './.env' });
@@ -14,6 +13,12 @@ console.log('- MONGODB_URI:', process.env.MONGODB_URI ? 'SET' : 'MISSING');
 console.log('- CLOUDINARY_CLOUD_NAME:', process.env.CLOUDINARY_CLOUD_NAME ? 'SET' : 'MISSING');
 console.log('- CLOUDINARY_API_KEY:', process.env.CLOUDINARY_API_KEY ? 'SET' : 'MISSING');
 console.log('- CLOUDINARY_API_SECRET:', process.env.CLOUDINARY_API_SECRET ? 'SET' : 'MISSING');
+console.log('- JWT_SECRET:', process.env.JWT_SECRET ? 'SET' : 'USING DEV DEFAULT');
+
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+  console.error('FATAL: JWT_SECRET environment variable is missing or insecure in production.');
+  process.exit(1);
+}
 
 const PORT = process.env.PORT || 5000;
 
@@ -22,23 +27,6 @@ const startServer = async () => {
     await connectDB();
   } catch (err) {
     console.warn("Starting server without MongoDB connection.");
-  }
-  
-  // Initialize blockchain contract
-  try {
-    const isInitialized = await initializeContract();
-    if (isInitialized) {
-      const isConnected = await isBlockchainConnected();
-      if (isConnected) {
-        console.log("✅ Blockchain connection established successfully");
-      } else {
-        console.warn("⚠️  Blockchain connection failed");
-      }
-    } else {
-      console.warn("⚠️  Blockchain contract initialization failed");
-    }
-  } catch (err) {
-    console.warn("⚠️  Blockchain initialization error:", err.message);
   }
   
   // Register routes after environment variables are loaded

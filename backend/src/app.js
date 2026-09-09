@@ -3,7 +3,23 @@ import cors from "cors";
 import { compareAllHashes } from "./utils/hashComparison.js";
 
 const app = express();
-app.use(cors());
+app.disable("x-powered-by");
+
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim())
+  : ["http://localhost:5173", "http://localhost:3000"];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // default route
@@ -38,18 +54,12 @@ export const registerRoutes = async (app) => {
   const officialRoutes = await import("./routes/officialRoutes.js");
   const validationRoutes = await import("./routes/validationRoutes.js");
   const predictionRoutes = await import("./routes/predictionRoutes.js");
-  const systemRoutes = await import("./routes/systemRoutes.js");
   const blockchainRoutes = await import("./routes/blockchainRoutes.js");
-  const agentRoutes = await import("./routes/agentRoute.js");
-  const audioRoutes = await import("./routes/audioRoutes.js");
   
   app.use("/api/users", userRoutes.default);
   app.use("/api/complaints", complaintRoutes.default);
   app.use("/api/officials", officialRoutes.default);
   app.use("/api/validation", validationRoutes.default);
-  app.use("/api/system", systemRoutes.default);
   app.use("/api", predictionRoutes.default);
   app.use("/api/blockchain", blockchainRoutes.default);
-  app.use("/agent", agentRoutes.default);
-  app.use("/api/audio", audioRoutes.default);
 };

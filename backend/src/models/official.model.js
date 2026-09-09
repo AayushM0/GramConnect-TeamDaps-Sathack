@@ -5,7 +5,7 @@ const officialSchema = new mongoose.Schema(
     name: { type: String, required: true },
     designation: { 
       type: String, 
-      enum: ["Block", "District", "State"],
+      enum: ["Block", "District", "State", "Owner"],
       required: true 
     },
     department: { type: String },

@@ -1,45 +1,19 @@
 import Complaint from "../models/complaint.model.js";
-// TensorFlow is optional; lazy-load if available
-import fs from "fs";
-import path from "path";
 import crypto from "crypto";
 import { updateComplaintsCollectionHash } from "../utils/hashUtils.js";
 import { autoEscalateComplaints, getEligibleForEscalation } from "../services/autoEscalation.js";
 import { configureCloudinary } from "../config/cloudinary.js";
-import { generateImageDescription, generateTitleAndCategory } from "../utils/imageProcessing.js";
 
 export const createComplaint = async (req, res) => {
-  // Configure Cloudinary when needed
   const cloudinary = configureCloudinary();
   
   try {
-    let predictedCategory = "other"; // Default category
-    let predictionMethod = "default";
-    let title = req.body.title;
-    let description = req.body.description;
+    const title = req.body.title || 'Civic Issue Report';
+    const description = req.body.description || 'No description provided';
+    const category = req.body.category || 'other';
 
-    // If image is uploaded and description is not provided, generate it automatically
-    if (req.file && !description) {
-      try {
-        console.log('Generating description from image:', req.file.path);
-        description = await generateImageDescription(req.file.path);
-        predictionMethod = "auto-generated";
-        
-        // Generate title and category from description if not provided
-        if (!title) {
-          const result = await generateTitleAndCategory(description);
-          title = result.title;
-          predictedCategory = result.category;
-          predictionMethod = "AI-assisted";
-        }
-      } catch (error) {
-        console.error("Failed to generate description from image:", error.message);
-        // Continue with default values if AI processing fails
-      }
-    }
-
-    // Use category from request body if provided, otherwise use predicted category
-    const category = req.body.category || predictedCategory;
+    // Strictly bind submittedBy to the authenticated user ID from JWT
+    const submittedBy = req.user.id;
 
     // Parse location data if it comes as string (from FormData)
     let locationData = req.body.location;
@@ -52,34 +26,38 @@ export const createComplaint = async (req, res) => {
       }
     }
 
-    // Generate unique hash for the complaint (using reproducible data only)
+    // Generate unique hash for the complaint
     const complaintData = JSON.stringify({
-      title: title || 'Civic Issue Report', // Fallback title
-      description: description || 'No description provided', // Fallback description
-      category: category,
-      submittedBy: req.body.submittedBy,
+      title,
+      description,
+      category,
+      submittedBy,
     });
     const hash = crypto.createHash('sha256').update(complaintData).digest('hex');
 
     const complaint = await Complaint.create({
-      title: title || 'Civic Issue Report', // Fallback title
-      description: description || 'No description provided', // Fallback description
-      submittedBy: req.body.submittedBy,
-      category: category,
-      image: req.file ? req.file.path : null, // Cloudinary provides the full URL
-      hash: hash,
+      title,
+      description,
+      submittedBy,
+      category,
+      image: req.file ? req.file.path : null,
+      hash,
       location: locationData,
-      currentLevel: "Block", // All complaints start at Block level
+      currentLevel: "Block",
+      status: "submitted",
     });
 
     res.status(201).json({
-      message: `Complaint submitted successfully (${predictionMethod} category) - Assigned to Block level`,
+      message: `Complaint submitted successfully - Assigned to Block level`,
       predictedCategory: category,
       complaint,
     });
 
-    // 🧩 Update global complaints hash
-    const overallHash = await updateComplaintsCollectionHash();
+    try {
+      await updateComplaintsCollectionHash();
+    } catch (hashErr) {
+      console.warn("Could not update collection hash:", hashErr.message);
+    }
   } catch (err) {
     console.error("Complaint creation failed:", err);
     res.status(500).json({ error: err.message });
@@ -88,7 +66,16 @@ export const createComplaint = async (req, res) => {
 
 export const getComplaints = async (req, res) => {
   try {
-    const complaints = await Complaint.find().populate("submittedBy");
+    let query = {};
+    // Citizens can only view their own complaints
+    if (req.user.role === "citizen") {
+      query.submittedBy = req.user.id;
+    } else if (req.query.userId) {
+      // Officials can query by specific user
+      query.submittedBy = req.query.userId;
+    }
+
+    const complaints = await Complaint.find(query).populate("submittedBy", "_id name email phone");
     res.json(complaints);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -96,23 +83,40 @@ export const getComplaints = async (req, res) => {
 };
 
 export const updateComplaint = async (req, res) => {
-  // Configure Cloudinary when needed
-  const cloudinary = configureCloudinary();
-  
   try {
     const { id } = req.params;
-    let updateData = { ...req.body };
+
+    const existing = await Complaint.findById(id);
+    if (!existing) return res.status(404).json({ error: "Complaint not found" });
+
+    // Verify ownership or official role
+    const isOwner = existing.submittedBy.toString() === req.user.id;
+    const isOfficial = req.user.role === "official";
+    if (!isOwner && !isOfficial) {
+      return res.status(403).json({ error: "Unauthorized. You cannot edit this complaint." });
+    }
+
+    // Whitelist allowed fields to prevent mass assignment
+    const allowedFields = ["title", "description", "category"];
+    const updateData = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
 
     if (req.file) {
-      updateData.image = req.file.path; // Cloudinary provides the full URL
-      // Note: Cloudinary automatically manages storage, no need to manually delete old images
+      updateData.image = req.file.path;
     }
 
     const updated = await Complaint.findByIdAndUpdate(id, updateData, { new: true });
-    if (!updated) return res.status(404).json({ error: "Complaint not found" });
 
-    // 🧩 Update global hash
-    const overallHash = await updateComplaintsCollectionHash();
+    let overallHash = null;
+    try {
+      overallHash = await updateComplaintsCollectionHash();
+    } catch (hashErr) {
+      console.warn("Could not update collection hash:", hashErr.message);
+    }
 
     res.json({ message: "Complaint updated successfully", updated, overallHash });
   } catch (err) {
@@ -126,7 +130,6 @@ export const updateComplaintStatus = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
     
-    // Prevent admins from manually setting status to "closed"
     // Closed status can only be set through community validation
     if (status === 'closed') {
       return res.status(400).json({ 
@@ -134,7 +137,6 @@ export const updateComplaintStatus = async (req, res) => {
       });
     }
     
-    // Validate status value
     const validStatuses = ['submitted', 'in_progress', 'resolved'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ 
@@ -145,7 +147,6 @@ export const updateComplaintStatus = async (req, res) => {
     const complaint = await Complaint.findByIdAndUpdate(id, { status }, { new: true });
     if (!complaint) return res.status(404).json({ message: "Complaint not found" });
 
-    // 🧩 Update global hash
     const overallHash = await updateComplaintsCollectionHash();
 
     res.json({ message: "Status updated", complaint, overallHash });
@@ -155,7 +156,6 @@ export const updateComplaintStatus = async (req, res) => {
 };
 
 export const deleteComplaint = async (req, res) => {
-  // Configure Cloudinary when needed
   const cloudinary = configureCloudinary();
   
   try {
@@ -163,8 +163,14 @@ export const deleteComplaint = async (req, res) => {
     const complaint = await Complaint.findById(id);
     if (!complaint) return res.status(404).json({ error: "Complaint not found" });
 
-    if (complaint.image) {
-      // Extract public ID from Cloudinary URL
+    // Direct object reference check: author or official only
+    const isOwner = complaint.submittedBy.toString() === req.user.id;
+    const isOfficial = req.user.role === "official";
+    if (!isOwner && !isOfficial) {
+      return res.status(403).json({ error: "Unauthorized. You cannot delete this complaint." });
+    }
+
+    if (complaint.image && cloudinary) {
       try {
         const urlParts = complaint.image.split('/');
         const publicIdWithExtension = urlParts[urlParts.length - 1];
@@ -176,8 +182,6 @@ export const deleteComplaint = async (req, res) => {
     }
 
     await complaint.deleteOne();
-
-    // 🧩 Update hash after deletion
     const overallHash = await updateComplaintsCollectionHash();
 
     res.json({ message: "Complaint deleted successfully", overallHash });
@@ -207,11 +211,10 @@ export const escalateComplaint = async (req, res) => {
     complaint.escalationHistory.push({
       from: complaint.currentLevel,
       to: newLevel,
-      reason: reason || "Escalated by admin"
+      reason: reason || "Escalated by official"
     });
     
     complaint.currentLevel = newLevel;
-    
     await complaint.save();
 
     res.json({ 

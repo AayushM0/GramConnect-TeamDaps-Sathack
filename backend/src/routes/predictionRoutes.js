@@ -8,15 +8,17 @@ const router = express.Router();
 // Configure Cloudinary when setting up routes
 const cloudinary = configureCloudinary();
 
-// Configure Cloudinary storage for prediction routes
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: 'prediction_images',
-    format: async (req, file) => 'jpg',
-    public_id: (req, file) => 'prediction_' + Date.now() + "_" + file.originalname.split('.')[0],
-  },
-});
+// Configure Cloudinary storage for prediction routes (fallback to memoryStorage)
+const storage = cloudinary
+  ? new CloudinaryStorage({
+      cloudinary: cloudinary,
+      params: {
+        folder: 'prediction_images',
+        format: async (req, file) => 'jpg',
+        public_id: (req, file) => 'prediction_' + Date.now() + "_" + file.originalname.split('.')[0],
+      },
+    })
+  : multer.memoryStorage();
 
 const upload = multer({ storage });
 

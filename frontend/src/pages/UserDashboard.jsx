@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { FilePlus, List, Mail, BarChart2, ChevronRight, Info, Mic } from 'lucide-react';
+import { FilePlus, List, Mail, BarChart2, ChevronRight, Info } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { validationAPI } from '../services/api';
 import ComplaintForm from '../components/ComplaintForm';
-import VoiceComplaintForm from '../components/VoiceComplaintForm';
 import ComplaintsList from '../components/ComplaintsList';
 import ValidationRequests from '../components/ValidationRequests';
 import DepartmentGuide from '../components/DepartmentGuide';
@@ -12,7 +11,6 @@ import toast from 'react-hot-toast';
 const UserDashboard = () => {
   const { user } = useAuth();
   const [showComplaintForm, setShowComplaintForm] = useState(false);
-  const [showVoiceComplaintForm, setShowVoiceComplaintForm] = useState(false);
   const [activeView, setActiveView] = useState('overview');
   const [pendingValidationsCount, setPendingValidationsCount] = useState(0);
 
@@ -32,7 +30,6 @@ const UserDashboard = () => {
 
   const handleComplaintSuccess = () => {
     setShowComplaintForm(false);
-    setShowVoiceComplaintForm(false);
     if (activeView === 'complaints') {
       // Trigger refresh of complaints list
       setActiveView('overview');
@@ -185,29 +182,17 @@ const UserDashboard = () => {
                   <p className="text-center text-sm font-[500] mb-5" style={{ color: '#6B7280' }}>
                     Report an issue in your area
                   </p>
-                  <div className="flex gap-2">
-                    <button 
-                      className="px-3 py-2 rounded-lg font-[600] text-sm transition-all duration-200 flex-1"
-                      style={{ background: '#F89820', color: '#FFFFFF' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowComplaintForm(true);
-                      }}
-                    >
-                      Manual
-                    </button>
-                    <button 
-                      className="px-3 py-2 rounded-lg font-[600] text-sm transition-all duration-200 flex-1 flex items-center justify-center gap-1"
-                      style={{ background: '#0B2545', color: '#FFFFFF' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowVoiceComplaintForm(true);
-                      }}
-                    >
-                      <Mic className="h-4 w-4" />
-                      Voice
-                    </button>
-                  </div>
+                  <button 
+                    className="w-full px-4 py-2.5 rounded-lg font-[600] text-sm transition-all duration-200 flex items-center justify-center gap-2"
+                    style={{ background: '#F89820', color: '#FFFFFF' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowComplaintForm(true);
+                    }}
+                  >
+                    <FilePlus className="h-4 w-4" />
+                    File Complaint
+                  </button>
                 </div>
 
                 {/* Department Guide Card */}
@@ -425,12 +410,6 @@ const UserDashboard = () => {
       {showComplaintForm && (
         <ComplaintForm 
           onClose={() => setShowComplaintForm(false)}
-          onSuccess={handleComplaintSuccess}
-        />
-      )}
-      {showVoiceComplaintForm && (
-        <VoiceComplaintForm 
-          onClose={() => setShowVoiceComplaintForm(false)}
           onSuccess={handleComplaintSuccess}
         />
       )}

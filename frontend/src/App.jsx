@@ -9,7 +9,6 @@ import AdminLogin from './pages/AdminLogin';
 import AdminSignup from './pages/AdminSignup';
 import UserDashboard from './pages/UserDashboard';
 import AdminDashboard from './pages/AdminDashboard';
-import VoiceAgentDemo from './pages/VoiceAgentDemo';
 import AutoAgentDemo from './pages/AutoAgentDemo';
 import ProtectedRoute from './components/ProtectedRoute';
 import OfflineIndicator from './components/OfflineIndicator';
@@ -25,7 +24,6 @@ function App() {
           <Route path="/register" element={<UserSignup />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/register" element={<AdminSignup />} />
-          <Route path="/voice-agent" element={<VoiceAgentDemo />} />
           <Route path="/auto-agent" element={<AutoAgentDemo />} />
           
           {/* User Protected Routes */}

@@ -6,13 +6,14 @@ import {
   updateUser,
   deleteUser,
 } from "../controllers/userController.js";
+import { authenticate, requireRole } from "../middleware/auth.js";
 
 const router = express.Router();
 
 router.post("/register", registerUser);
 router.post("/login", loginUser);
-router.get("/", getUsers);
-router.put("/:id", updateUser);
-router.delete("/:id", deleteUser);
+router.get("/", authenticate, requireRole("official"), getUsers);
+router.put("/:id", authenticate, updateUser);
+router.delete("/:id", authenticate, deleteUser);
 
 export default router;

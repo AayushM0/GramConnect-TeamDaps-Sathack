@@ -1,7 +1,6 @@
 import SystemMeta from "../models/systemMeta.model.js";
 import Complaint from "../models/complaint.model.js";
 import crypto from "crypto";
-import { getSystemHash } from "../../blockchain/service.js";
 
 /**
  * Check if the database content matches the given hash
@@ -45,17 +44,15 @@ export async function verifyDatabaseIntegrity(hash) {
  */
 export async function detectTampering() {
   try {
-    // Get the current system hash from blockchain (primary source)
-    const currentSystemHash = await getSystemHash();
-    
-    // Also get from MongoDB for comparison
+    // Get the current system hash from MongoDB SystemMeta
     const systemMeta = await SystemMeta.findById("main");
+    const currentSystemHash = systemMeta?.globalHash || "0".repeat(64);
     
-    // Verify current database integrity against blockchain hash
+    // Verify current database integrity against stored hash
     const currentVerification = await verifyDatabaseIntegrity(currentSystemHash);
     
     // Check against MongoDB stored hash for consistency
-    let mongoDBVerification = null;
+    let mongoDBVerification = currentVerification;
     if (systemMeta) {
       mongoDBVerification = await verifyDatabaseIntegrity(systemMeta.globalHash);
     }

@@ -7,7 +7,6 @@
 import SystemMeta from "../models/systemMeta.model.js";
 import Complaint from "../models/complaint.model.js";
 import { verifyDatabaseIntegrity } from "./tamperDetection.js";
-import { getSystemHash } from "../../blockchain/service.js";
 
 /**
  * Conceptual function to restore database to a specific hash state
@@ -78,11 +77,9 @@ export async function restoreToHashState(targetHash) {
  */
 export async function getRecoveryOptions() {
   try {
-    // Get the current system hash from blockchain (primary source)
-    const currentHash = await getSystemHash();
-    
-    // Also get from MongoDB for comparison
+    // Get the current system hash from MongoDB SystemMeta
     const systemMeta = await SystemMeta.findById("main");
+    const currentHash = systemMeta?.globalHash || "0".repeat(64);
     
     const options = [];
     

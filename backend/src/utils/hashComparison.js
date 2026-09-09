@@ -1,7 +1,7 @@
 import User from "../models/user.model.js";
 import Complaint from "../models/complaint.model.js";
+import SystemMeta from "../models/systemMeta.model.js";
 import { detectTampering } from "./tamperDetection.js";
-import { getSystemHash } from "../../blockchain/service.js";
 
 /**
  * Compare hashes across all users and the system meta
@@ -9,8 +9,9 @@ import { getSystemHash } from "../../blockchain/service.js";
  */
 export async function compareAllHashes() {
   try {
-    // Get the current system hash from blockchain
-    const currentSystemHash = await getSystemHash();
+    // Get the current system hash from MongoDB SystemMeta
+    const systemMeta = await SystemMeta.findById("main");
+    const currentSystemHash = systemMeta?.globalHash || "0".repeat(64);
     
     // Get all users
     const users = await User.find({}, { name: 1, hash: 1, lastSynced: 1 });
@@ -72,8 +73,9 @@ export async function compareAllHashes() {
  */
 export async function getMismatchedUsersDetails() {
   try {
-    // Get the current system hash from blockchain
-    const currentSystemHash = await getSystemHash();
+    // Get the current system hash from MongoDB SystemMeta
+    const systemMeta = await SystemMeta.findById("main");
+    const currentSystemHash = systemMeta?.globalHash || "0".repeat(64);
     
     // Get all users with full document details
     const users = await User.find({});

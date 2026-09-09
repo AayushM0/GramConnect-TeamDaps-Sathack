@@ -193,31 +193,6 @@ const Navbar = () => {
               {t('features')}
             </button>
             <Link 
-              to="/voice-agent" 
-              className="text-base font-[500] transition-all duration-200 px-3 py-1 rounded-md flex items-center"
-              style={{ 
-                color: activeButton === 'voice-agent' ? '#FFFFFF' : '#0B2545',
-                fontFamily: 'Poppins, Inter, sans-serif',
-                background: activeButton === 'voice-agent' ? '#F89820' : 'transparent',
-                transform: activeButton === 'voice-agent' ? 'scale(1.1)' : 'scale(1)',
-                boxShadow: activeButton === 'voice-agent' ? '0 4px 12px rgba(248, 152, 32, 0.3)' : 'none'
-              }}
-              onClick={() => setActiveButton('voice-agent')}
-              onMouseEnter={(e) => {
-                if (activeButton !== 'voice-agent') {
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (activeButton !== 'voice-agent') {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                }
-              }}
-            >
-              <Mic className="mr-1 h-4 w-4" />
-              Voice Agent
-            </Link>
-            <Link 
               to="/auto-agent" 
               className="text-base font-[500] transition-all duration-200 px-3 py-1 rounded-md flex items-center"
               style={{ 
@@ -282,26 +257,6 @@ const Navbar = () => {
               >
                 <LayoutDashboard className="mr-1 h-4 w-4" />
                 {t('dashboard')}
-              </Link>
-              <Link 
-                to="/voice-agent" 
-                className="flex items-center text-sm font-[600] transition-colors duration-200 px-3 py-2 rounded-lg"
-                style={{ 
-                  background: 'rgba(248,152,32,0.1)',
-                  color: '#F89820',
-                  border: '1px solid rgba(248,152,32,0.2)'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F89820';
-                  e.currentTarget.style.color = '#FFFFFF';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(248,152,32,0.1)';
-                  e.currentTarget.style.color = '#F89820';
-                }}
-              >
-                <Mic className="mr-1 h-4 w-4" />
-                Voice Agent
               </Link>
               <button 
                 onClick={handleLogout} 
@@ -408,18 +363,6 @@ const Navbar = () => {
               {t('features')}
             </button>
             <Link 
-              to="/voice-agent" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="text-base font-[500] py-2 transition-colors duration-200 flex items-center"
-              style={{ 
-                color: '#6B7280',
-                fontFamily: 'Poppins, Inter, sans-serif'
-              }}
-            >
-              <Mic className="mr-2 h-5 w-5" />
-              Voice Agent
-            </Link>
-            <Link 
               to="/auto-agent" 
               onClick={() => setMobileMenuOpen(false)}
               className="text-base font-[500] py-2 transition-colors duration-200 flex items-center"
@@ -442,15 +385,6 @@ const Navbar = () => {
                 >
                   <LayoutDashboard className="mr-2 h-5 w-5" />
                   {t('dashboard')}
-                </Link>
-                <Link 
-                  to="/voice-agent" 
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center text-base font-[600] py-2 transition-colors duration-200"
-                  style={{ color: '#0B2545' }}
-                >
-                  <Mic className="mr-2 h-5 w-5" />
-                  Voice Agent
                 </Link>
                 <button 
                   onClick={() => { handleLogout(); setMobileMenuOpen(false); }} 

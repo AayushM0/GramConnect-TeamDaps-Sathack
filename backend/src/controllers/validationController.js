@@ -9,19 +9,17 @@ const validation_threshold = 3;
 // Official creates a validation request for a user
 export const createValidationRequest = async (req, res) => {
   try {
-    const { complaintId, officialId, targetUserId, message } = req.body;
+    const { complaintId, targetUserId, message } = req.body;
+    // Bind requestedBy strictly to the authenticated official's ID
+    const officialId = req.user.id;
 
     // Verify complaint exists
     const complaint = await Complaint.findById(complaintId);
     if (!complaint) return res.status(404).json({ message: "Complaint not found" });
 
-    // Verify official exists
-    const official = await Official.findById(officialId);
-    if (!official) return res.status(404).json({ message: "Official not found" });
-
     // Verify user exists
     const user = await User.findById(targetUserId);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ message: "Target user not found" });
 
     // Check if validation request already exists
     const existing = await CommunityValidation.findOne({ 
@@ -58,13 +56,15 @@ export const createValidationRequest = async (req, res) => {
 // User responds to a validation request
 export const submitValidation = async (req, res) => {
   try {
-    const { validationId, userId, response, comments } = req.body;
+    const { validationId, response, comments } = req.body;
+    // Strictly derive respondent ID from verified JWT session token
+    const userId = req.user.id;
 
-    // Find validation request (don't populate complaint yet)
+    // Find validation request
     const validation = await CommunityValidation.findById(validationId);
     if (!validation) return res.status(404).json({ message: "Validation request not found" });
 
-    // Check if this validation is for this user
+    // Verify this validation is explicitly addressed to the calling user
     if (validation.targetUser.toString() !== userId) {
       return res.status(403).json({ message: "This validation request is not for you" });
     }
@@ -85,13 +85,11 @@ export const submitValidation = async (req, res) => {
       $pull: { pendingValidations: validationId }
     });
 
-    // Check if complaint exists (it won't for tamper removal notifications)
+    // Check if complaint exists
     const complaintId = validation.complaint;
     const complaint = complaintId ? await Complaint.findById(complaintId) : null;
     
-    // If no complaint, this is just a notification - acknowledge and return
     if (!complaint) {
-      console.log("ℹ️  Notification acknowledged (no complaint - likely tamper removal alert)");
       return res.status(200).json({ 
         message: "Notification acknowledged", 
         validation,
@@ -101,55 +99,35 @@ export const submitValidation = async (req, res) => {
     
     const isSubmitter = complaint.submittedBy.toString() === userId;
 
-    console.log("DEBUG - Complaint submittedBy:", complaint.submittedBy.toString());
-    console.log("DEBUG - User ID:", userId);
-    console.log("DEBUG - Is Submitter:", isSubmitter);
-    console.log("DEBUG - Response:", response);
-
     // Count approvals for this complaint
     const approvals = await CommunityValidation.countDocuments({ 
       complaint: complaintId, 
       userResponse: "approve" 
     });
     
-    console.log("DEBUG - Total Approvals:", approvals);
-    console.log("DEBUG - Threshold:", validation_threshold);
-    
     let thresholdReached = false;
     let validationReason = null;
     
     // VALIDATION LOGIC:
-    // 1. If the complaint submitter approves → INSTANT VALIDATION (Priority)
-    // 2. Otherwise, if 3 or more users approve → VALIDATION
+    // 1. If the verified complaint submitter approves -> INSTANT VALIDATION
+    // 2. Otherwise, if 3 or more users approve -> MAJORITY VALIDATION
     if (isSubmitter && response === "approve") {
-      // Complaint submitter approved - instant validation
-      console.log("DEBUG - COMPLAINT SUBMITTER APPROVED - INSTANT VALIDATION");
       const updatedComplaint = await Complaint.findByIdAndUpdate(complaintId, { 
         communityValidated: true, 
         status: "closed" 
       }, { new: true });
-      
-      console.log("DEBUG - Updated Complaint:", updatedComplaint);
       
       thresholdReached = true;
       validationReason = "Complaint submitter approved (instant validation)";
-      
-      // Update global hash after complaint status change
       await updateComplaintsCollectionHash();
     } else if (approvals >= validation_threshold) {
-      // Threshold of 3 approvals reached
-      console.log("DEBUG - THRESHOLD REACHED - VALIDATING COMPLAINT");
       const updatedComplaint = await Complaint.findByIdAndUpdate(complaintId, { 
         communityValidated: true, 
         status: "closed" 
       }, { new: true });
       
-      console.log("DEBUG - Updated Complaint:", updatedComplaint);
-      
       thresholdReached = true;
       validationReason = `Majority validation: ${approvals} users approved (threshold: ${validation_threshold})`;
-      
-      // Update global hash after complaint status change
       await updateComplaintsCollectionHash();
     }
 
@@ -172,12 +150,17 @@ export const getPendingValidations = async (req, res) => {
   try {
     const { userId } = req.params;
 
+    // Direct object reference check: user can only view their own pending validations unless official
+    if (req.user.id !== userId && req.user.role !== "official") {
+      return res.status(403).json({ message: "Unauthorized. You cannot view other users' pending validations." });
+    }
+
     // Find the user
     const user = await User.findById(userId).populate({
       path: 'pendingValidations',
       populate: [
         { path: 'complaint' },
-        { path: 'requestedBy' }
+        { path: 'requestedBy', select: '_id name department designation' }
       ]
     });
     

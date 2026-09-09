@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { complaintAPI } from '../services/api';
 import toast from 'react-hot-toast';
-import { X, Upload, MapPin, Sparkles, Mic, MicOff } from 'lucide-react';
+import { X, Upload, MapPin } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../hooks/useOffline';
-import useSpeechRecognition from '../hooks/useSpeechRecognition';
 
 const ComplaintForm = ({ onClose, onSuccess }) => {
   const { user } = useAuth();
@@ -18,18 +17,6 @@ const ComplaintForm = ({ onClose, onSuccess }) => {
   const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
-  const [aiProcessing, setAiProcessing] = useState(false);
-  const [voiceActive, setVoiceActive] = useState(false);
-  
-  // Speech recognition hook
-  const {
-    isListening,
-    transcript,
-    isSupported,
-    startListening,
-    stopListening,
-    resetTranscript
-  } = useSpeechRecognition();
 
   const categories = [
     { value: 'water', label: 'Water Supply' },
@@ -39,34 +26,6 @@ const ComplaintForm = ({ onClose, onSuccess }) => {
     { value: 'education', label: 'Education' },
     { value: 'other', label: 'Other' },
   ];
-
-  // Voice control effects
-  React.useEffect(() => {
-    if (voiceActive && !isListening) {
-      startListening();
-    } else if (!voiceActive && isListening) {
-      stopListening();
-    }
-  }, [voiceActive, isListening, startListening, stopListening]);
-
-  React.useEffect(() => {
-    // Auto-fill form fields based on transcript
-    if (transcript) {
-      // Simple heuristic: if we have a transcript and empty fields, populate them
-      if (!formData.title && transcript.length > 10) {
-        setFormData(prev => ({ ...prev, title: transcript.substring(0, 50) + (transcript.length > 50 ? '...' : '') }));
-      }
-    }
-  }, [transcript, formData.title]);
-
-  const toggleVoiceControl = () => {
-    setVoiceActive(!voiceActive);
-    if (!voiceActive) {
-      toast.success('Voice control activated. Speak to fill in the form fields.');
-    } else {
-      toast.success('Voice control deactivated.');
-    }
-  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -163,72 +122,15 @@ const ComplaintForm = ({ onClose, onSuccess }) => {
     }
   };
 
-  // Function to process image with AI
-  const processImageWithAI = async () => {
-    if (!image) {
-      toast.error('Please select an image first');
-      return;
-    }
-
-    setAiProcessing(true);
-    try {
-      // Create a temporary form data to send to backend
-      const data = new FormData();
-      data.append('image', image);
-      data.append('submittedBy', user.id);
-      
-      // We'll create a temporary endpoint for AI processing
-      const response = await complaintAPI.processImage(data);
-      
-      if (response.data.title) {
-        setFormData(prev => ({
-          ...prev,
-          title: response.data.title,
-          description: response.data.description,
-          category: response.data.category
-        }));
-        toast.success('AI processing completed! Form fields populated.');
-      } else {
-        toast.error('Failed to process image with AI');
-      }
-    } catch (error) {
-      console.error('Error processing image with AI:', error);
-      toast.error('Failed to process image with AI: ' + (error.response?.data?.error || error.message));
-    } finally {
-      setAiProcessing(false);
-    }
-  };
-
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
           <h2 className="text-2xl font-bold">File a New Complaint</h2>
-          <div className="flex items-center gap-2">
-            {isSupported && (
-              <button 
-                onClick={toggleVoiceControl}
-                className={`p-2 rounded-full ${voiceActive ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'} hover:bg-opacity-80`}
-                title={voiceActive ? "Disable voice control" : "Enable voice control"}
-              >
-                {voiceActive ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-              </button>
-            )}
-            <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
-              <X className="h-6 w-6" />
-            </button>
-          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+            <X className="h-6 w-6" />
+          </button>
         </div>
-
-        {/* Voice status indicator */}
-        {voiceActive && (
-          <div className="mx-6 mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-center">
-            <Mic className="h-5 w-5 text-blue-600 mr-2" />
-            <span className="text-blue-800 text-sm">
-              {isListening ? "Listening... Speak to fill in the form" : "Voice control enabled"}
-            </span>
-          </div>
-        )}
 
         {/* Debug Info - Show user location */}
         {(!user?.location || !user.location.state) && (
@@ -362,19 +264,7 @@ const ComplaintForm = ({ onClose, onSuccess }) => {
             />
             {image && (
               <div className="mt-2">
-                <p className="text-sm text-green-600 mb-2">Selected: {image.name}</p>
-                <button
-                  type="button"
-                  onClick={processImageWithAI}
-                  disabled={aiProcessing}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 disabled:bg-gray-200 disabled:cursor-not-allowed text-sm"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {aiProcessing ? 'Processing...' : 'Auto-fill with AI'}
-                </button>
-                <p className="text-xs text-gray-500 mt-1">
-                  Automatically generate title, description, and category from your image
-                </p>
+                <p className="text-sm text-green-600">Selected: {image.name}</p>
               </div>
             )}
           </div>

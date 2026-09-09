@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import Complaint from "../models/complaint.model.js";
 import User from "../models/user.model.js";
-import { setSystemHash } from "../../blockchain/service.js";
 import SystemMeta from "../models/systemMeta.model.js";
 
 export async function updateComplaintsCollectionHash() {
@@ -21,15 +20,6 @@ export async function updateComplaintsCollectionHash() {
   );
 
   const newHash = crypto.createHash("sha256").update(complaintsData).digest("hex");
-
-  // 3️⃣ Store the hash on the blockchain
-  try {
-    await setSystemHash(newHash);
-    console.log("✅ System hash stored on blockchain:", newHash);
-  } catch (error) {
-    console.error("❌ Failed to store system hash on blockchain:", error);
-    throw error;
-  }
   
   // 4️⃣ Also store the hash in MongoDB for redundancy and historical tracking
   try {
@@ -67,7 +57,7 @@ export async function updateComplaintsCollectionHash() {
   // 5️⃣ Update all users' hash + lastSynced
   await User.updateMany({}, { $set: { hash: newHash, lastSynced: new Date() } });
 
-  console.log("✅ System hash updated and stored on blockchain:", newHash);
+  console.log("✅ System hash updated and stored in MongoDB:", newHash);
   console.log("🔁 All users synced to latest system hash");
 
   return newHash;
