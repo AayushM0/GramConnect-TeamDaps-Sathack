@@ -1,6 +1,0 @@
-express
-mongoose
-dotenv
-bcrypt
-multer
-jsonwebtoken
